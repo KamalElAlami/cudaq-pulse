@@ -1,8 +1,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { serveBrowserStarters } from "./browserStarters.js";
 
 export default defineConfig({
   plugins: [react(), {
+    name: "browser-starters",
+    apply: "serve",
+    configureServer(server) {
+      if (server.config.env.VITE_PULSE_RUNTIME === "browser") serveBrowserStarters(server);
+    },
+  }, {
     name: "katex-woff2-only",
     enforce: "pre",
     transform(source, id) {
@@ -23,6 +30,17 @@ export default defineConfig({
         "$1.catch(onUnexpectedError);",
       );
       return code === source ? null : { code, map: null };
+    },
+  }, {
+    name: "no-gallery-in-build",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      // gallery.html is a development page; fail the build if the app starts to import it.
+      for (const item of Object.values(bundle)) {
+        if (item.type === "chunk" && item.moduleIds.some(id => id.includes("/src/gallery/"))) {
+          this.error(`${item.fileName} contains the component gallery, which is development only.`);
+        }
+      }
     },
   }, {
     name: "browser-compiler-preload",
